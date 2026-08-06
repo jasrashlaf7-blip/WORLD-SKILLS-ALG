@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة الموارد البشرية والفوترة - الجزائر (نسخة مطورة)</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- jsPDF & AutoTable -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: { primary: '#3b82f6', secondary: '#8b5cf6', darkBg: '#0f172a', darkCard: '#1e293b' },
+                    animation: { 'fade-in': 'fadeIn 0.5s ease-out', 'scale-up': 'scaleUp 0.3s ease-out', 'bounce-slow': 'bounce 3s infinite' },
+                    keyframes: {
+                        fadeIn: { '0%': { opacity: '0', transform: 'translateY(10px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
+                        scaleUp: { '0%': { transform: 'scale(0.9)', opacity: '0' }, '100%': { transform: 'scale(1)', opacity: '1' } }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        .glass { background: rgba(255, 255, 255, 0.25); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.18); }
+        .dark .glass { background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.05); }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
+        .gradient-text { background: linear-gradient(to right, #3b82f6, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 dark:bg-darkBg dark:text-gray-200 transition-all duration-300 min-h-screen">
+
+    <!-- Login Screen -->
+    <div id="login-screen" class="fixed inset-0 flex items-center justify-center z-50 bg-gradient-to-br from-blue-100 to-purple-100 dark:from-gray-900 dark:to-darkBg transition-all duration-500">
+        <div class="glass p-10 rounded-2xl shadow-2xl w-96 animate-scale-up text-center">
+            <div class="mb-6">
+                <i class="fa-solid fa-layer-group text-5xl text-blue-500 mb-2"></i>
+                <h1 class="text-3xl font-bold gradient-text">النظام الذكي</h1>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">تسجيل الدخول (بيانات محلية)</p>
+            </div>
+            <input type="text" id="username" placeholder="اسم المستخدم (admin)" class="w-full mb-4 px-4 py-3 rounded-lg border dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition-all">
+            <input type="password" id="password" placeholder="كلمة المرور (admin)" class="w-full mb-6 px-4 py-3 rounded-lg border dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition-all">
+            <button onclick="App.login()" class="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-bold py-3 rounded-lg shadow-lg hover:scale-105 transition-all duration-300">
+                دخول
+            </button>
+            <p id="login-error" class="text-red-500 text-sm mt-4 hidden">بيانات الدخول غير صحيحة!</p>
+        </div>
+    </div>
+
+    <!-- Main Layout -->
+    <div id="main-layout" class="hidden flex h-screen overflow-hidden">
+        
+        <!-- Sidebar -->
+        <aside class="w-64 glass shadow-xl flex flex-col h-full z-10 transition-all duration-300">
+            <div class="p-6 text-center border-b border-gray-200 dark:border-gray-700">
+                <h2 class="text-2xl font-bold gradient-text">DZ ERP Pro</h2>
+            </div>
+            <nav class="flex-1 p-4 space-y-2 overflow-y-auto">
+                <button onclick="App.navigate('dashboard')" class="nav-btn w-full flex items-center p-3 rounded-lg hover:bg-blue-50 dark:hover:bg-gray-800 transition-all" data-target="dashboard">
+                    <i class="fa-solid fa-chart-pie w-6"></i> <span class="mx-2">لوحة التحكم</span>
+                </button>
+                <button onclick="App.navigate('hr')" class="nav-btn w-full flex items-center p-3 rounded-lg hover:bg-blue-50 dark:hover:bg-gray-800 transition-all" data-target="hr">
+                    <i class="fa-solid fa-users w-6"></i> <span class="mx-2">الموظفين والأجور</span>
+                </button>
+                <button onclick="App.navigate('invoices')" class="nav-btn w-full flex items-center p-3 rounded-lg hover:bg-blue-50 dark:hover:bg-gray-800 transition-all" data-target="invoices">
+                    <i class="fa-solid fa-file-invoice-dollar w-6"></i> <span class="mx-2">الفواتير</span>
+                </button>
+                <button onclick="App.navigate('settings')" class="nav-btn w-full flex items-center p-3 rounded-lg hover:bg-blue-50 dark:hover:bg-gray-800 transition-all" data-target="settings">
+                    <i class="fa-solid fa-building-cog w-6"></i> <span class="mx-2">إعدادات الشركة</span>
+                </button>
+            </nav>
+            <div class="p-4 border-t border-gray-200 dark:border-gray-700">
+                <button onclick="App.logout()" class="w-full flex items-center p-3 text-red-500 hover:bg-red-50 dark:hover:bg-gray-800 rounded-lg transition-all">
+                    <i class="fa-solid fa-sign-out-alt w-6"></i> <span class="mx-2">تسجيل الخروج</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col h-full overflow-hidden bg-gradient-to-br from-gray-50 to-blue-50 dark:from-darkBg dark:to-gray-900">
+            <header class="glass h-16 flex items-center justify-between px-6 shadow-sm z-10">
+                <h3 id="page-title" class="text-xl font-bold">لوحة التحكم</h3>
+                <button onclick="App.toggleTheme()" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-all">
+                    <i id="theme-icon" class="fa-solid fa-moon text-xl"></i>
+                </button>
+            </header>
+
+            <div class="flex-1 overflow-auto p-6" id="content-area">
+                
+                <!-- Dashboard View -->
+                <div id="view-dashboard" class="view-section animate-fade-in">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                        <div class="glass p-6 rounded-2xl shadow-lg border-r-4 border-blue-500 hover:scale-105 transition-all">
+                            <p class="text-gray-500 dark:text-gray-400 text-sm">إجمالي الموظفين</p>
+                            <h4 class="text-3xl font-bold mt-2" id="dash-emp-count">0</h4>
+                        </div>
+                        <div class="glass p-6 rounded-2xl shadow-lg border-r-4 border-purple-500 hover:scale-105 transition-all">
+                            <p class="text-gray-500 dark:text-gray-400 text-sm">كتلة الأجور الإجمالية (دج)</p>
+                            <h4 class="text-3xl font-bold mt-2" id="dash-salary-mass">0.00</h4>
+                        </div>
+                        <div class="glass p-6 rounded-2xl shadow-lg border-r-4 border-green-500 hover:scale-105 transition-all">
+                            <p class="text-gray-500 dark:text-gray-400 text-sm">مداخيل الفواتير (دج)</p>
+                            <h4 class="text-3xl font-bold mt-2" id="dash-inv-total">0.00</h4>
+                        </div>
+                        <div class="glass p-6 rounded-2xl shadow-lg border-r-4 border-red-500 hover:scale-105 transition-all">
+                            <p class="text-gray-500 dark:text-gray-400 text-sm">فواتير غير مدفوعة</p>
+                            <h4 class="text-3xl font-bold mt-2 text-red-500" id="dash-unpaid-count">0</h4>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HR View -->
+                <div id="view-hr" class="view-section hidden animate-fade-in">
+                    <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                        <h2 class="text-2xl font-bold">الموظفين وحساب الأجور</h2>
+                        <div class="flex gap-3 w-full md:w-auto">
+                            <input type="text" id="search-emp" placeholder="بحث عن موظف..." class="px-4 py-2 rounded-lg border dark:border-gray-600 bg-white dark:bg-gray-800 outline-none w-full md:w-64" onkeyup="App.renderHR()">
+                            <button onclick="UI.openModal('emp-modal')" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg shadow whitespace-nowrap transition-all hover:scale-105">
+                                <i class="fa-solid fa-plus"></i> إضافة موظف
+                            </button>
+                        </div>
+                    </div>
+                    <div class="glass rounded-xl shadow-lg overflow-x-auto">
+                        <table class="w-full text-right whitespace-nowrap">
+                            <thead class="bg-gray-100 dark:bg-gray-800">
+                                <tr>
+                                    <th class="p-4">الاسم الكامل</th>
+                                    <th class="p-4">المنصب</th>
+                                    <th class="p-4">الغياب (أيام)</th>
+                                    <th class="p-4">الأجر القاعدي</th>
+                                    <th class="p-4">الصافي للدفع (دج)</th>
+                                    <th class="p-4 text-center">إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="emp-table-body" class="divide-y divide-gray-200 dark:divide-gray-700"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Invoices View -->
+                <div id="view-invoices" class="view-section hidden animate-fade-in">
+                    <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                        <h2 class="text-2xl font-bold">سجل الفواتير</h2>
+                        <div class="flex gap-3 w-full md:w-auto">
+                            <input type="text" id="search-inv" placeholder="بحث باسم العميل أو الفاتورة..." class="px-4 py-2 rounded-lg border dark:border-gray-600 bg-white dark:bg-gray-800 outline-none w-full md:w-72" onkeyup="App.renderInvoices()">
+                            <button onclick="UI.openModal('invoice-modal')" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg shadow whitespace-nowrap transition-all hover:scale-105">
+                                <i class="fa-solid fa-plus"></i> فاتورة جديدة
+                            </button>
+                        </div>
+                    </div>
+                    <div class="glass rounded-xl shadow-lg overflow-x-auto">
+                        <table class="w-full text-right whitespace-nowrap">
+                            <thead class="bg-gray-100 dark:bg-gray-800">
+                                <tr>
+                                    <th class="p-4">رقم الفاتورة</th>
+                                    <th class="p-4">العميل</th>
+                                    <th class="p-4">التاريخ</th>
+                                    <th class="p-4">المجموع TTC (دج)</th>
+                                    <th class="p-4">الحالة</th>
+                                    <th class="p-4 text-center">إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="invoice-table-body" class="divide-y divide-gray-200 dark:divide-gray-700"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Settings View -->
+                <div id="view-settings" class="view-section hidden animate-fade-in">
+                    <h2 class="text-2xl font-bold mb-6">إعدادات الشركة (تظهر في الطباعة)</h2>
+                    <div class="glass max-w-2xl p-6 rounded-2xl shadow-lg">
+                        <form id="settings-form" onsubmit="App.saveSettings(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-sm mb-1">اسم الشركة / المؤسسة</label>
+                                <input type="text" id="set-company" class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800">
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm mb-1">السجل التجاري (RC)</label>
+                                    <input type="text" id="set-rc" class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800">
+                                </div>
+                                <div>
+                                    <label class="block text-sm mb-1">الرقم الجبائي (NIF)</label>
+                                    <input type="text" id="set-nif" class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800">
+                                </div>
+                                <div>
+                                    <label class="block text-sm mb-1">رقم التعريف الإحصائي (NIS)</label>
+                                    <input type="text" id="set-nis" class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800">
+                                </div>
+                                <div>
+                                    <label class="block text-sm mb-1">المادة (ART)</label>
+                                    <input type="text" id="set-art" class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800">
+                                </div>
+                            </div>
+                            <div class="mt-6">
+                                <button type="submit" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 rounded-lg shadow transition-all">حفظ الإعدادات</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- AI Widget -->
+    <div id="ai-widget" class="fixed bottom-6 left-6 z-50 flex flex-col items-start hidden">
+        <div id="ai-chat" class="glass p-4 rounded-2xl rounded-bl-none shadow-2xl mb-2 w-80 transform transition-all duration-300 origin-bottom-left scale-0 opacity-0">
+            <h4 class="font-bold text-blue-500 mb-2 border-b border-gray-200 dark:border-gray-700 pb-1">
+                <i class="fa-solid fa-robot"></i> المساعد الذكي
+            </h4>
+            <div id="ai-messages" class="text-sm space-y-3 max-h-60 overflow-y-auto"></div>
+        </div>
+        <button onclick="AI.toggleChat()" class="bg-gradient-to-r from-blue-500 to-indigo-600 text-white w-14 h-14 rounded-full shadow-lg hover:scale-110 hover:shadow-blue-500/50 transition-all flex items-center justify-center animate-bounce-slow">
+            <i class="fa-solid fa-sparkles text-2xl"></i>
+        </button>
+    </div>
+
+    <!-- Employee Modal (Advanced Payroll) -->
+    <div id="emp-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] hidden flex items-center justify-center transition-opacity opacity-0 overflow-y-auto py-10">
+        <div class="glass bg-white dark:bg-darkCard w-full max-w-2xl rounded-2xl shadow-2xl transform scale-95 transition-transform p-6 mx-4 my-auto">
+            <h3 class="text-xl font-bold mb-4 border-b pb-2">إضافة / تعديل معلومات الموظف وراتبه</h3>
+            <form id="emp-form" onsubmit="App.saveEmployee(event)" class="space-y-4">
+                <input type="hidden" id="emp-id">
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block text-sm mb-1">الاسم الكامل</label><input type="text" id="emp-name" required class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800"></div>
+                    <div><label class="block text-sm mb-1">المنصب</label><input type="text" id="emp-job" required class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800"></div>
+                </div>
+                
+                <h4 class="font-semibold text-blue-500 mt-4 border-b border-gray-200 dark:border-gray-700 pb-1">المداخيل والخضوع (Gains & Soumis)</h4>
+                <div class="grid grid-cols-3 gap-4">
+                    <div><label class="block text-sm mb-1">الأجر القاعدي</label><input type="number" id="emp-base" required min="0" class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800"></div>
+                    <div><label class="block text-sm mb-1">الخبرة (IEP)</label><input type="number" id="emp-iep" value="0" min="0" class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800"></div>
+                    <div><label class="block text-sm mb-1">الضرر (Nuisance)</label><input type="number" id="emp-nuisance" value="0" min="0" class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800"></div>
+                </div>
+
+                <h4 class="font-semibold text-green-500 mt-4 border-b border-gray-200 dark:border-gray-700 pb-1">المنح غير الخاضعة (Primes non-imposables)</h4>
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block text-sm mb-1">منحة الإطعام (Panier)</label><input type="number" id="emp-panier" value="0" min="0" class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800"></div>
+                    <div><label class="block text-sm mb-1">منحة النقل (Transport)</label><input type="number" id="emp-transport" value="0" min="0" class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800"></div>
+                </div>
+
+                <h4 class="font-semibold text-red-500 mt-4 border-b border-gray-200 dark:border-gray-700 pb-1">الاقتطاعات والغياب (Retenues & Absences)</h4>
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block text-sm mb-1">عدد أيام الغياب</label><input type="number" id="emp-absences" value="0" min="0" max="31" class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800 text-red-500 font-bold"></div>
+                    <div><label class="block text-sm mb-1">تسبيقات/سلف (Avances)</label><input type="number" id="emp-avances" value="0" min="0" class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800 text-red-500 font-bold"></div>
+                </div>
+
+                <div class="flex justify-end space-x-3 space-x-reverse mt-6">
+                    <button type="button" onclick="UI.closeModal('emp-modal')" class="px-4 py-2 rounded bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all">إلغاء</button>
+                    <button type="submit" class="px-4 py-2 rounded bg-blue-500 hover:bg-blue-600 text-white shadow transition-all">حفظ وحساب الراتب</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Invoice Modal -->
+    <div id="invoice-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] hidden flex items-center justify-center transition-opacity opacity-0">
+        <div class="glass bg-white dark:bg-darkCard w-full max-w-2xl rounded-2xl shadow-2xl transform scale-95 transition-transform p-6 mx-4">
+            <h3 class="text-xl font-bold mb-4 border-b pb-2">تفاصيل الفاتورة</h3>
+            <form id="invoice-form" onsubmit="App.saveInvoice(event)" class="space-y-4">
+                <input type="hidden" id="inv-id">
+                <div class="grid grid-cols-3 gap-4">
+                    <div class="col-span-2"><label class="block text-sm mb-1">اسم العميل</label><input type="text" id="inv-client" required class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800"></div>
+                    <div><label class="block text-sm mb-1">التاريخ</label><input type="date" id="inv-date" required class="w-full px-3 py-2 rounded border dark:border-gray-600 dark:bg-gray-800"></div>
+                </div>
+                
+                <div class="border dark:border-gray-700 rounded-lg p-4 bg-gray-50 dark:bg-gray-800/50">
+                    <h4 class="font-bold mb-2 text-sm">عناصر الفاتورة</h4>
+                    <div id="inv-items-container" class="space-y-2 mb-2"></div>
+                    <button type="button" onclick="UI.addInvoiceItem()" class="text-blue-500 text-sm hover:underline"><i class="fa-solid fa-plus"></i> سطر جديد</button>
+                </div>
+
+                <div>
+                    <label class="flex items-center space-x-2 space-x-reverse cursor-pointer">
+                        <input type="checkbox" id="inv-paid" class="w-5 h-5 text-green-500 rounded focus:ring-green-500">
+                        <span class="font-bold text-gray-700 dark:text-gray-300">هذه الفاتورة مدفوعة (Payée)</span>
+                    </label>
+                </div>
+
+                <div class="flex justify-end space-x-3 space-x-reverse mt-6">
+                    <button type="button" onclick="UI.closeModal('invoice-modal')" class="px-4 py-2 rounded bg-gray-200 dark:bg-gray-700 transition-all">إلغاء</button>
+                    <button type="submit" class="px-4 py-2 rounded bg-green-500 hover:bg-green-600 text-white shadow transition-all">حفظ الفاتورة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. Storage Manager ---
+        class StorageManager {
+            static saveData(key, data) { localStorage.setItem(key, JSON.stringify(data)); }
+            static loadData(key) { const data = localStorage.getItem(key); return data ? JSON.parse(data) : null; }
+        }
+
+        // --- 2. Advanced Algerian Calculations ---
+        class DZCalc {
+            static calculateSalary(base, iep, nuisance, panier, transport, absences, avances) {
+                base = parseFloat(base) || 0; iep = parseFloat(iep) || 0; nuisance = parseFloat(nuisance) || 0;
+                panier = parseFloat(panier) || 0; transport = parseFloat(transport) || 0;
+                absences = parseFloat(absences) || 0; avances = parseFloat(avances) || 0;
+
+                // الخصم بسبب الغياب من الأجر القاعدي
+                const absenceDeduction = (base / 30) * absences;
+                const baseAbsence = base - absenceDeduction;
+
+                // الأجر الخاضع للضريبة (Salaire de Poste / Cotisable)
+                const salaireCotisable = baseAbsence + iep + nuisance;
+                
+                // اقتطاع الضمان الاجتماعي 9%
+                const cnas = salaireCotisable * 0.09;
+                
+                // الدخل الخاضع للضريبة
+                const imposable = salaireCotisable - cnas;
+                
+                // حساب الـ IRG (تبسيط تقريبي للنظام الجزائري)
+                let irg = 0;
+                if (imposable <= 30000) { irg = 0; } 
+                else if (imposable <= 120000) { irg = (imposable - 30000) * 0.20; } 
+                else { irg = ((120000 - 30000) * 0.20) + ((imposable - 120000) * 0.23); }
+                if (imposable > 30000 && imposable <= 35000) { irg = irg * 0.5; } // تخفيض تقريبي
+                
+                // الأجر الصافي = (الخاضع - IRG) + المنح غير الخاضعة - السلف
+                const net = (imposable - irg) + panier + transport - avances;
+
+                return {
+                    baseAbsence: baseAbsence.toFixed(2),
+                    absenceDeduction: absenceDeduction.toFixed(2),
+                    salaireCotisable: salaireCotisable.toFixed(2),
+                    cnas: cnas.toFixed(2),
+                    imposable: imposable.toFixed(2),
+                    irg: Math.max(0, irg).toFixed(2),
+                    net: Math.max(0, net).toFixed(2)
+                };
+            }
+
+            static numberToArabicWords(number) {
+                if (number === 0) return "صفر دينار جزائري";
+                const ones = ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة"];
+                const tens = ["", "عشرة", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"];
+                const hundreds = ["", "مائة", "مائتان", "ثلاثمائة", "أربعمائة", "خمسمائة", "ستمائة", "سبعمائة", "ثمانمائة", "تسعمائة"];
+                let words = "", intPart = Math.floor(number);
+                
+                if (intPart >= 1000000) {
+                    let millions = Math.floor(intPart / 1000000);
+                    words += (millions === 1 ? "مليون و " : millions === 2 ? "مليونان و " : millions + " ملايين و ");
+                    intPart %= 1000000;
+                }
+                if (intPart >= 1000) {
+                    let thousands = Math.floor(intPart / 1000);
+                    if (thousands === 1) words += "ألف و ";
+                    else if (thousands === 2) words += "ألفان و ";
+                    else words += parseInt(thousands) + " آلاف و ";
+                    intPart %= 1000;
+                }
+                if (intPart >= 100) { words += hundreds[Math.floor(intPart / 100)] + " و "; intPart %= 100; }
+                if (intPart > 0) {
+                    if (intPart < 10) words += ones[intPart];
+                    else if (intPart < 20 && intPart > 10) words += ones[intPart - 10] + " عشر";
+                    else if (intPart === 10) words += "عشرة";
+                    else {
+                        let o = intPart % 10, t = Math.floor(intPart / 10);
+                        words += (o > 0 ? ones[o] + " و " + tens[t] : tens[t]);
+                    }
+                }
+                words = words.replace(/ و $/g, '').trim();
+                return words + " دينار جزائري";
+            }
+        }
+
+        // --- 3. Enhanced AI Assistant ---
+        class AI {
+            static toggleChat() {
+                const chat = document.getElementById('ai-chat');
+                if (chat.classList.contains('scale-0')) {
+                    chat.classList.remove('scale-0', 'opacity-0'); chat.classList.add('scale-100', 'opacity-100');
+                    this.analyzeData();
+                } else {
+                    chat.classList.add('scale-0', 'opacity-0'); chat.classList.remove('scale-100', 'opacity-100');
+                }
+            }
+            static analyzeData() {
+                const msgsContainer = document.getElementById('ai-messages');
+                const emps = StorageManager.loadData('employees') || [];
+                const invs = StorageManager.loadData('invoices') || [];
+                const settings = StorageManager.loadData('settings') || {};
+                let tips = [];
+
+                // 1. Settings Check
+                if (!settings.companyName || !settings.nif) {
+                    tips.push(`<div class="p-3 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 rounded-lg"><i class="fa-solid fa-triangle-exclamation"></i> <b>تنبيه قانوني:</b> معلومات الشركة غير مكتملة! يرجى إدخال (السجل التجاري، NIF) من الإعدادات لتكون فواتيرك قانونية.</div>`);
+                }
+
+                // 2. Unpaid Invoices
+                const unpaid = invs.filter(i => !i.isPaid);
+                if (unpaid.length > 0) {
+                    let totalUnpaid = unpaid.reduce((sum, i) => sum + parseFloat(i.totalTTC), 0);
+                    tips.push(`<div class="p-3 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg"><i class="fa-solid fa-file-invoice-dollar"></i> لديك <b>${unpaid.length}</b> فواتير غير مدفوعة بقيمة إجمالية: <b>${totalUnpaid.toLocaleString('fr-FR')} دج</b>.</div>`);
+                }
+
+                // 3. HR Checks (Absences & SNMG)
+                let hrWarnings = 0;
+                emps.forEach(emp => {
+                    if (parseFloat(emp.base) < 20000) {
+                        tips.push(`<div class="p-3 bg-red-50 dark:bg-red-900/10 text-red-500 rounded-lg border border-red-200 dark:border-red-800"><i class="fa-solid fa-arrow-down"></i> راتب الموظف <b>${emp.name}</b> تحت الحد الأدنى للأجور.</div>`); hrWarnings++;
+                    }
+                    if (parseFloat(emp.absences || 0) > 3) {
+                        tips.push(`<div class="p-3 bg-orange-50 dark:bg-orange-900/20 text-orange-600 rounded-lg border border-orange-200 dark:border-orange-800"><i class="fa-solid fa-user-clock"></i> الموظف <b>${emp.name}</b> لديه أكثر من 3 أيام غياب هذا الشهر!</div>`); hrWarnings++;
+                    }
+                });
+
+                if (tips.length === 0) {
+                    tips.push(`<div class="p-3 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-lg"><i class="fa-solid fa-check-circle"></i> كل شيء يبدو مثالياً! الفواتير مسددة ورواتب الموظفين مضبوطة. عمل رائع.</div>`);
+                }
+
+                msgsContainer.innerHTML = tips.join('');
+            }
+        }
+
+        // --- 4. PDF Generation ---
+        class PDFMaker {
+            static generatePaySlip(empId) {
+                const emps = StorageManager.loadData('employees') || [];
+                const settings = StorageManager.loadData('settings') || {companyName: 'MA SOCIETE'};
+                const emp = emps.find(e => e.id == empId);
+                if(!emp) return;
+
+                const c = DZCalc.calculateSalary(emp.base, emp.iep, emp.nuisance, emp.panier, emp.transport, emp.absences, emp.avances);
+                const { jsPDF } = window.jspdf; const doc = new jsPDF();
+                
+                doc.setFontSize(16); doc.text(settings.companyName.toUpperCase(), 20, 20);
+                doc.setFontSize(22); doc.text("FICHE DE PAIE", 105, 30, null, null, "center");
+                doc.setFontSize(11);
+                doc.text(`Employe: ${emp.name}`, 20, 45); doc.text(`Poste: ${emp.job}`, 20, 52);
+                doc.text(`Mois/Annee: ${new Date().toLocaleDateString('fr-FR', {month:'long', year:'numeric'})}`, 130, 45);
+
+                doc.autoTable({
+                    startY: 60, head: [['Designation', 'Gain (DZD)', 'Retenue (DZD)']],
+                    body: [
+                        ['Salaire de Base', emp.base, ''],
+                        ['Absences (' + (emp.absences||0) + ' Jours)', '', c.absenceDeduction],
+                        ['Prime d\'Experience (IEP)', emp.iep, ''],
+                        ['Prime de Nuisance', emp.nuisance, ''],
+                        ['Salaire Cotisable', c.salaireCotisable, ''],
+                        ['Securite Sociale (CNAS 9%)', '', c.cnas],
+                        ['Salaire Imposable (Base IRG)', c.imposable, ''],
+                        ['IRG', '', c.irg],
+                        ['Prime de Panier', emp.panier || 0, ''],
+                        ['Prime de Transport', emp.transport || 0, ''],
+                        ['Avances', '', emp.avances || 0]
+                    ],
+                    theme: 'grid', headStyles: { fillColor: [59, 130, 246] }, alternateRowStyles: { fillColor: [245, 247, 250] }
+                });
+
+                const finalY = doc.lastAutoTable.finalY || 150;
+                doc.setFillColor(230, 240, 255); doc.rect(120, finalY + 10, 75, 12, 'F');
+                doc.setFontSize(14); doc.text(`NET A PAYER: ${c.net}`, 125, finalY + 18);
+                doc.save(`Fiche_Paie_${emp.name}.pdf`);
+            }
+
+            static generateInvoice(invId) {
+                const invs = StorageManager.loadData('invoices') || [];
+                const settings = StorageManager.loadData('settings') || {companyName: 'MA SOCIETE'};
+                const inv = invs.find(i => i.id == invId);
+                if(!inv) return;
+
+                const { jsPDF } = window.jspdf; const doc = new jsPDF();
+                
+                // Header (Settings)
+                doc.setFontSize(16); doc.text(settings.companyName.toUpperCase(), 20, 20);
+                doc.setFontSize(10);
+                doc.text(`RC: ${settings.rc || ''}`, 20, 26); doc.text(`NIF: ${settings.nif || ''}`, 20, 31);
+                doc.text(`NIS: ${settings.nis || ''}`, 20, 36); doc.text(`ART: ${settings.art || ''}`, 20, 41);
+
+                doc.setFontSize(22); doc.text("FACTURE", 105, 55, null, null, "center");
+                
+                doc.setFontSize(11);
+                doc.text(`Facture N°: INV-${inv.id}`, 130, 20); doc.text(`Date: ${inv.date}`, 130, 26);
+                doc.text(`Client: ${inv.client}`, 130, 36);
+
+                const tableBody = inv.items.map(item => [item.desc, item.qte, item.pu, (item.qte * item.pu).toFixed(2)]);
+                doc.autoTable({
+                    startY: 70, head: [['Designation', 'Qte', 'Prix Unitaire', 'Montant HT']], body: tableBody,
+                    theme: 'striped', headStyles: { fillColor: [34, 197, 94] }
+                });
+
+                const finalY = doc.lastAutoTable.finalY || 150;
+                doc.text(`Total HT: ${inv.totalHT} DZD`, 130, finalY + 10);
+                doc.text(`TVA (19%): ${inv.tva} DZD`, 130, finalY + 18);
+                
+                doc.setFillColor(230, 255, 230); doc.rect(125, finalY + 23, 70, 12, 'F');
+                doc.setFontSize(14); doc.text(`Total TTC: ${inv.totalTTC} DZD`, 130, finalY + 31);
+                
+                doc.setFontSize(10); doc.text(`Arrete la presente facture a la somme de:`, 20, finalY + 45);
+                doc.text(DZCalc.numberToArabicWords(inv.totalTTC), 20, finalY + 52); // Arabic logic
+
+                doc.save(`Facture_${inv.id}.pdf`);
+            }
+        }
+
+        // --- 5. Application Logic ---
+        const UI = {
+            openModal: (id, editData = null) => {
+                const el = document.getElementById(id);
+                el.classList.remove('hidden'); void el.offsetWidth;
+                el.classList.remove('opacity-0'); el.querySelector('.glass').classList.remove('scale-95');
+                if(id === 'emp-modal') document.getElementById('emp-form').reset();
+                if(id === 'invoice-modal') {
+                    document.getElementById('invoice-form').reset();
+                    document.getElementById('inv-items-container').innerHTML = '';
+                    UI.addInvoiceItem();
+                }
+            },
+            closeModal: (id) => {
+                const el = document.getElementById(id);
+                el.classList.add('opacity-0'); el.querySelector('.glass').classList.add('scale-95');
+                setTimeout(() => el.classList.add('hidden'), 300);
+            },
+            addInvoiceItem: () => {
+                const container = document.getElementById('inv-items-container');
+                const row = document.createElement('div');
+                row.className = 'flex space-x-2 space-x-reverse items-center inv-item-row mb-2';
+                row.innerHTML = `<input type="text" placeholder="البيان" class="item-desc flex-1 px-2 py-1 rounded border dark:border-gray-600 dark:bg-gray-800 text-sm" required>
+                                 <input type="number" placeholder="الكمية" value="1" min="1" class="item-qte w-20 px-2 py-1 rounded border dark:border-gray-600 dark:bg-gray-800 text-sm" required>
+                                 <input type="number" placeholder="السعر" min="0" class="item-pu w-24 px-2 py-1 rounded border dark:border-gray-600 dark:bg-gray-800 text-sm" required>
+                                 <button type="button" onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700"><i class="fa-solid fa-trash"></i></button>`;
+                container.appendChild(row);
+            }
+        };
+
+        const App = {
+            init: () => {
+                if (sessionStorage.getItem('auth') === 'true') {
+                    document.getElementById('login-screen').classList.add('hidden');
+                    document.getElementById('main-layout').classList.remove('hidden');
+                    document.getElementById('ai-widget').classList.remove('hidden');
+                    App.navigate('dashboard');
+                    App.loadSettings();
+                }
+                if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                }
+            },
+            login: () => {
+                if (document.getElementById('username').value === 'admin' && document.getElementById('password').value === 'admin') {
+                    sessionStorage.setItem('auth', 'true'); document.getElementById('login-screen').style.opacity = '0';
+                    setTimeout(() => { location.reload(); }, 500);
+                } else document.getElementById('login-error').classList.remove('hidden');
+            },
+            logout: () => { sessionStorage.removeItem('auth'); location.reload(); },
+            toggleTheme: () => {
+                document.documentElement.classList.toggle('dark');
+                const isDark = document.documentElement.classList.contains('dark');
+                localStorage.theme = isDark ? 'dark' : 'light';
+                document.getElementById('theme-icon').className = isDark ? 'fa-solid fa-sun text-xl' : 'fa-solid fa-moon text-xl';
+            },
+            navigate: (viewId) => {
+                document.querySelectorAll('.nav-btn').forEach(btn => {
+                    btn.classList.remove('bg-blue-100', 'dark:bg-gray-700', 'border-r-4', 'border-blue-500');
+                    if (btn.dataset.target === viewId) btn.classList.add('bg-blue-100', 'dark:bg-gray-700', 'border-r-4', 'border-blue-500');
+                });
+                const titles = { 'dashboard': 'لوحة التحكم', 'hr': 'إدارة الأجور', 'invoices': 'سجل الفواتير', 'settings': 'إعدادات الشركة' };
+                document.getElementById('page-title').innerText = titles[viewId];
+                document.querySelectorAll('.view-section').forEach(v => v.classList.add('hidden'));
+                document.getElementById(`view-${viewId}`).classList.remove('hidden');
+
+                if(viewId === 'dashboard') App.renderDashboard();
+                if(viewId === 'hr') App.renderHR();
+                if(viewId === 'invoices') App.renderInvoices();
+            },
+
+            // --- Dashboard Render ---
+            renderDashboard: () => {
+                const emps = StorageManager.loadData('employees') || [];
+                const invs = StorageManager.loadData('invoices') || [];
+                document.getElementById('dash-emp-count').innerText = emps.length;
+                let mass = 0; emps.forEach(e => mass += parseFloat(DZCalc.calculateSalary(e.base, e.iep, e.nuisance, e.panier, e.transport, e.absences, e.avances).net));
+                document.getElementById('dash-salary-mass').innerText = mass.toLocaleString('fr-FR', {minimumFractionDigits: 2});
+                
+                let invTotal = 0, unpaid = 0;
+                invs.forEach(i => { invTotal += parseFloat(i.totalTTC); if(!i.isPaid) unpaid++; });
+                document.getElementById('dash-inv-total').innerText = invTotal.toLocaleString('fr-FR', {minimumFractionDigits: 2});
+                document.getElementById('dash-unpaid-count').innerText = unpaid;
+            },
+
+            // --- HR Setup ---
+            renderHR: () => {
+                const term = document.getElementById('search-emp').value.toLowerCase();
+                const emps = (StorageManager.loadData('employees') || []).filter(e => e.name.toLowerCase().includes(term));
+                const tbody = document.getElementById('emp-table-body'); tbody.innerHTML = '';
+                
+                emps.forEach(emp => {
+                    const c = DZCalc.calculateSalary(emp.base, emp.iep, emp.nuisance, emp.panier, emp.transport, emp.absences, emp.avances);
+                    const absenceClass = (emp.absences > 0) ? 'text-red-500 font-bold' : '';
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-all">
+                            <td class="p-4">${emp.name}</td>
+                            <td class="p-4 text-sm">${emp.job}</td>
+                            <td class="p-4 ${absenceClass}">${emp.absences || 0}</td>
+                            <td class="p-4">${parseFloat(emp.base).toLocaleString('fr-FR')}</td>
+                            <td class="p-4 font-bold text-blue-600 dark:text-blue-400">${parseFloat(c.net).toLocaleString('fr-FR')}</td>
+                            <td class="p-4 text-center">
+                                <button onclick="PDFMaker.generatePaySlip(${emp.id})" class="text-blue-500 hover:text-blue-700 mx-1" title="طباعة Fiche de Paie"><i class="fa-solid fa-file-pdf"></i></button>
+                                <button onclick="App.deleteEmp(${emp.id})" class="text-red-500 hover:text-red-700 mx-1"><i class="fa-solid fa-trash"></i></button>
+                            </td>
+                        </tr>`;
+                });
+            },
+            saveEmployee: (e) => {
+                e.preventDefault(); const emps = StorageManager.loadData('employees') || [];
+                emps.push({
+                    id: Date.now(),
+                    name: document.getElementById('emp-name').value, job: document.getElementById('emp-job').value,
+                    base: document.getElementById('emp-base').value, iep: document.getElementById('emp-iep').value || 0,
+                    nuisance: document.getElementById('emp-nuisance').value || 0, panier: document.getElementById('emp-panier').value || 0,
+                    transport: document.getElementById('emp-transport').value || 0, absences: document.getElementById('emp-absences').value || 0,
+                    avances: document.getElementById('emp-avances').value || 0
+                });
+                StorageManager.saveData('employees', emps); UI.closeModal('emp-modal'); App.renderHR();
+            },
+            deleteEmp: (id) => { if(confirm('تأكيد الحذف؟')) { StorageManager.saveData('employees', (StorageManager.loadData('employees')||[]).filter(e => e.id !== id)); App.renderHR(); } },
+
+            // --- Invoice Setup ---
+            renderInvoices: () => {
+                const term = document.getElementById('search-inv').value.toLowerCase();
+                const invs = (StorageManager.loadData('invoices') || []).filter(i => i.client.toLowerCase().includes(term) || String(i.id).includes(term));
+                const tbody = document.getElementById('invoice-table-body'); tbody.innerHTML = '';
+                
+                invs.forEach(inv => {
+                    const statusBadge = inv.isPaid ? `<span class="px-2 py-1 bg-green-100 text-green-700 rounded-lg text-xs font-bold">مدفوعة</span>` : `<span class="px-2 py-1 bg-red-100 text-red-700 rounded-lg text-xs font-bold">غير مدفوعة</span>`;
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-all">
+                            <td class="p-4 font-mono text-sm">INV-${inv.id}</td><td class="p-4">${inv.client}</td>
+                            <td class="p-4 text-sm">${inv.date}</td><td class="p-4 font-bold text-purple-600 dark:text-purple-400">${parseFloat(inv.totalTTC).toLocaleString('fr-FR')}</td>
+                            <td class="p-4">${statusBadge}</td>
+                            <td class="p-4 text-center">
+                                <button onclick="App.toggleInvoiceStatus(${inv.id})" class="text-green-500 hover:text-green-700 mx-1" title="تغيير حالة الدفع"><i class="fa-solid fa-check-circle"></i></button>
+                                <button onclick="PDFMaker.generateInvoice(${inv.id})" class="text-blue-500 hover:text-blue-700 mx-1" title="تحميل PDF"><i class="fa-solid fa-file-pdf"></i></button>
+                                <button onclick="App.deleteInvoice(${inv.id})" class="text-red-500 hover:text-red-700 mx-1"><i class="fa-solid fa-trash"></i></button>
+                            </td>
+                        </tr>`;
+                });
+            },
+            saveInvoice: (e) => {
+                e.preventDefault(); const itemsDiv = document.querySelectorAll('.inv-item-row');
+                if(itemsDiv.length === 0) return alert('أضف عنصراً واحداً على الأقل');
+                let items = [], totalHT = 0;
+                itemsDiv.forEach(row => {
+                    let desc = row.querySelector('.item-desc').value, qte = parseFloat(row.querySelector('.item-qte').value), pu = parseFloat(row.querySelector('.item-pu').value);
+                    items.push({desc, qte, pu}); totalHT += (qte * pu);
+                });
+                const tva = totalHT * 0.19, totalTTC = totalHT + tva;
+                const invs = StorageManager.loadData('invoices') || [];
+                invs.push({
+                    id: Math.floor(1000 + Math.random() * 9000), client: document.getElementById('inv-client').value,
+                    date: document.getElementById('inv-date').value, items: items, totalHT: totalHT.toFixed(2),
+                    tva: tva.toFixed(2), totalTTC: totalTTC.toFixed(2), isPaid: document.getElementById('inv-paid').checked
+                });
+                StorageManager.saveData('invoices', invs); UI.closeModal('invoice-modal'); App.renderInvoices();
+            },
+            deleteInvoice: (id) => { if(confirm('تأكيد حذف الفاتورة؟')) { StorageManager.saveData('invoices', (StorageManager.loadData('invoices')||[]).filter(i => i.id !== id)); App.renderInvoices(); } },
+            toggleInvoiceStatus: (id) => {
+                let invs = StorageManager.loadData('invoices') || [];
+                let inv = invs.find(i => i.id === id);
+                if(inv) { inv.isPaid = !inv.isPaid; StorageManager.saveData('invoices', invs); App.renderInvoices(); }
+            },
+
+            // --- Settings ---
+            loadSettings: () => {
+                const s = StorageManager.loadData('settings') || {};
+                document.getElementById('set-company').value = s.companyName || ''; document.getElementById('set-rc').value = s.rc || '';
+                document.getElementById('set-nif').value = s.nif || ''; document.getElementById('set-nis').value = s.nis || '';
+                document.getElementById('set-art').value = s.art || '';
+            },
+            saveSettings: (e) => {
+                e.preventDefault();
+                StorageManager.saveData('settings', {
+                    companyName: document.getElementById('set-company').value, rc: document.getElementById('set-rc').value,
+                    nif: document.getElementById('set-nif').value, nis: document.getElementById('set-nis').value, art: document.getElementById('set-art').value
+                });
+                alert('تم حفظ إعدادات الشركة بنجاح!');
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', App.init);
+    </script>
+</body>
+</html>
